@@ -8,6 +8,8 @@ ancestry walk, so every granule of a tight-box build matched zero rows and repor
 
 The other three collections already passed addressing cells. This pins the invariant for all of them.
 """
+import math
+
 import h3
 import pytest
 
@@ -65,3 +67,20 @@ def test_the_build_script_passes_addressing_cells_not_claim_cells():
     assert "ensure_index(granules, workers=a.workers, cells=cells, needed=needed)" in t
     assert "ensure_index(granules, workers=a.workers, cells=fine)" not in t
     assert "cells=fine)" in t, "the CLAIM must still be written at the claim resolution"
+
+
+def test_a_rectangle_round_the_whole_globe_fills_its_whole_area():
+    """h3 reads a >=180 deg edge the short way round: the >80N cap filled as 79 res-5 cells, a sliver of the ~14k
+    it holds, and a build over it would have claimed the cap while indexing almost none of it."""
+    cap = planner.cells_for_bbox((-180, 80, 180, 90), res=5)
+    halves = set(planner.cells_for_bbox((-180, 80, 0, 90), res=5)) | set(planner.cells_for_bbox((0, 80, 180, 90), res=5))
+    assert len(cap) > 14000 and set(cap) == halves
+    area = len(cap) * h3.average_hexagon_area(5, unit="km^2")
+    true = 2 * math.pi * 6371.0 ** 2 * (1 - math.sin(math.radians(80)))
+    assert abs(area / true - 1) < 0.1, f"{area:.3g} km2 vs the cap's {true:.3g}"
+
+
+def test_a_narrow_rectangle_is_filled_in_one_go():
+    b = (-74, 59, -10, 84)
+    assert planner.cells_for_bbox(b, res=4) == sorted(set(planner.cells_for_bbox((-74, 59, -42, 84), res=4))
+                                                      | set(planner.cells_for_bbox((-42, 59, -10, 84), res=4)))

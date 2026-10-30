@@ -37,10 +37,20 @@ def _shrunk_ring(ring: list) -> list:
     return [list(p) for p in g.exterior.coords[:-1]]
 
 
+MAX_FILL_SPAN_DEG = 60.0   # widest rectangle h3 is asked to fill in one go (cells_for_bbox)
+
+
 def cells_for_bbox(bbox, res: int = index.H3_RES, dilate: int = 1, polygon=None) -> list[int]:
     """Every cell that overlaps the area (h3 'overlap' containment when available, else centre-containment + k-ring).
-    Cells that only share the area's edge do not count (_shrunk_ring)."""
+    Cells that only share the area's edge do not count (_shrunk_ring).
+
+    A rectangle wider than MAX_FILL_SPAN_DEG is filled in sectors: h3 reads an edge spanning 180 deg or more of
+    longitude the short way round, so (-180, 80, 180, 90) -- the cap above 80N -- filled as 79 cells, not 14,413."""
     w, s, e, n = bbox
+    if polygon is None and e - w > MAX_FILL_SPAN_DEG:
+        k = math.ceil((e - w) / MAX_FILL_SPAN_DEG)
+        step = (e - w) / k
+        return sorted({c for i in range(k) for c in cells_for_bbox((w + i * step, s, w + (i + 1) * step, n), res, dilate)})
     ring = _shrunk_ring(polygon if polygon else [[w, s], [e, s], [e, n], [w, n]])
     poly = h3.LatLngPoly([(la, lo) for lo, la in ring])
     try:
