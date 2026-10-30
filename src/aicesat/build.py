@@ -225,11 +225,11 @@ def run_build(col: BuildCollection, bbox, res: int | None = None, workers: int |
     t0 = time.time()
     fine = planner.coverage_cells(bbox)                  # the ground this build claims, at the claim resolution
     ring = planner.search_polygon(fine)                  # densified convex hull of that ground -> the CMR shape
-    cells = planner.addressing_cells(fine, res)          # coarse partition keys the rows are filtered to
     auth.login()
     granules = coverage.search(col.short_name, col.version, bbox, window, polygon=ring)
     extra: dict = {}
     d = col.index_dir(res)
+    cells = planner.filter_cells(d, fine, res)           # partition keys the rows are filtered to: this ground + the claim
     d.mkdir(parents=True, exist_ok=True)
     if col.prepare is not None:
         try:

@@ -208,6 +208,17 @@ def addressing_cells(fine_cells, res: int) -> list:
     return sorted(h3.str_to_int(x) for x in out)
 
 
+def filter_cells(d, fine_cells, res: int) -> list:
+    """The cells a build filters each granule's rows to: its own ground UNIONED with everything index `d` already claims.
+
+    Filtering to the build's own ground was right only while every build CONTAINED the last one. A build beside an
+    existing claim (the >80N cap next to Greenland) rebuilds each granule crossing both, and a cap-only filter
+    overwrote that granule's Greenland rows while the Greenland claim stood: a silent short scene. Rows filtered to the
+    union are every row in every claimed cell, so the file's provenance record stays true."""
+    claimed = index.manifest_cells(d)
+    return addressing_cells(list(claimed) + list(fine_cells), res)
+
+
 def _convex_hull(points: list) -> list:
     """Minimum-area convex polygon covering `points`, counter-clockwise (monotone chain)."""
     pts = sorted(set(points))

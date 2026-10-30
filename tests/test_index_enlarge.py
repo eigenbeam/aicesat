@@ -220,3 +220,34 @@ def test_a_granule_that_was_never_indexed_is_always_built(d):
     index.write_build_manifest(d, [-50.1, 68.9, -49.9, 69.1], 5, None, 1, cells=SMALL)
     needed = index.unclaimed_cells(d, SMALL)
     assert _todo(d, ["NEW"], set(), needed) == ["NEW"]
+
+
+def _ints(cells):
+    return [h3.str_to_int(c) for c in cells]          # builds hand the planner int ids
+
+
+# --- a build BESIDE an existing claim ----------------------------------------------------------------------------
+def test_a_build_beside_the_claim_keeps_the_claimed_cells_in_its_filter(d):
+    """The >80N cap next to Greenland. A granule crossing both is rebuilt for the cap; filtering it to the cap alone
+    overwrote its Greenland rows while the Greenland claim stood. The filter must carry the existing claim too."""
+    from aicesat import planner
+    index.write_build_manifest(d, [-50.1, 68.9, -49.9, 69.1], 5, None, 1, cells=SMALL)
+    beside = [h3.latlng_to_cell(82.0, 10.0, 9)]
+    got = {h3.int_to_str(c) for c in planner.filter_cells(d, _ints(beside), 5)}
+    assert {h3.cell_to_parent(c, 5) for c in SMALL} <= got, "the claimed ground fell out of the rebuild's filter"
+    assert h3.cell_to_parent(beside[0], 5) in got
+
+
+def test_with_no_claim_the_filter_is_the_build_ground_alone(d):
+    from aicesat import planner
+    assert planner.filter_cells(d, _ints(SMALL), 5) == planner.addressing_cells(_ints(SMALL), 5)
+
+
+def test_a_coarse_claim_expands_to_its_children_at_the_row_resolution(d):
+    """Claims are stored compacted and a big region claims coarser than res 5; the filter must be AT the row res."""
+    from aicesat import planner
+    parent = h3.cell_to_parent(SMALL[0], 3)
+    index.write_build_manifest(d, [-60, 60, -40, 75], 5, None, 1, cells=[parent])
+    got = planner.filter_cells(d, _ints(SMALL), 5)
+    assert {h3.get_resolution(h3.int_to_str(c)) for c in got} == {5}
+    assert len(got) == len(h3.cell_to_children(parent, 5))

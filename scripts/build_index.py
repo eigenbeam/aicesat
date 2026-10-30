@@ -21,7 +21,7 @@ if __name__ == "__main__":  # guard: index workers are spawned processes that re
     from aicesat import planner
     fine = planner.coverage_cells(bbox)                  # the ground this build claims, at the claim resolution
     ring = planner.search_polygon(fine)                  # densified convex hull of that ground -> the CMR shape
-    cells = planner.addressing_cells(fine, index.H3_RES)  # coarse partition keys the rows are filtered to
+    cells = planner.filter_cells(index.ATL03_INDEX_DIR, fine, index.H3_RES)  # partition keys rows are filtered to: this ground + the claim
     from aicesat import build
     # GranuleRefs, not earthaccess objects, cross into the (spawned) workers: four strings per granule.
     granules = [build.granule_ref(g) for g in coverage.search(coverage.ATL03_SHORT_NAME, coverage.ATL03_VERSION, bbox, window, polygon=ring)]
