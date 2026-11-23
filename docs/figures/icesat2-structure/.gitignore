@@ -1,0 +1,5 @@
+cache/
+__pycache__/
+# per-figure PNG/SVG are rebuilt by scripts/make_figures.py from cache/; only the two PDFs are tracked
+out/*.png
+out/*.svg
