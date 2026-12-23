@@ -242,9 +242,10 @@ B-tree once per dataset --- the only time a granule's B-trees are ever read --- 
   \node[note, anchor=east] at (-1.5,9) {index rows\\emitted};
   \node[note, anchor=north west, text width=112mm] at (0,3.5)
     {The builder emits one row per distinct \emph{(chunk, cell)} pair. A chunk straddling a cell boundary
-     yields two rows that address the \emph{same} bytes with different \col{seg\_start}/\col{seg\_end} and
-     different bounding boxes; a cell spanning two chunks yields two rows addressing different bytes. Both
-     happen constantly, and both are correct: the fetch path de-duplicates ranges before issuing them.};
+     yields two rows that address the \emph{same} bytes and repeat the chunk's own
+     \col{seg\_start}/\col{seg\_end} and bounding box; they differ in \col{h3\_cell} and in the cell's run. A
+     cell spanning two chunks yields two rows addressing different bytes. Both happen constantly, and both are
+     correct: the fetch path de-duplicates ranges before issuing them.};
 
   %% ---- panel (b): the chunk map itself -----------------------------------------------------
   \begin{scope}[shift={(0,-58)}]
@@ -349,6 +350,22 @@ belong to this cell and whether no other cell's point sits inside it --- so the 
 slicing instead of assigning an H3 cell to every point (a straight track meets a convex hexagon in one run; 99.3\%
 of real ATL06 rows are exact). ATL03 adds \col{edge\_lo\_end}/\col{edge\_hi\_start}, the photon ranges of the run's
 two boundary segments, which are still assigned photon by photon.
+
+\paragraph{The span and the box describe the chunk, not the cell.} In ATL03, ATL06 and GLAS every row of a chunk
+carries the same \col{seg\_start}/\col{seg\_end} (\col{ph\_start}/\col{ph\_end}) and the same
+\col{lat\_min}\dots\col{lon\_max}. The span has to: the decoder uses its length to cut the padding off a
+dataset's last chunk, and ATL03 numbers photons from it. The box is a choice: it lets the ATL03 planner drop chunks that a
+coarse cell let through but that miss the query box. The ATL06 and GLAS queries select by cell alone and do not read it. A
+regional GLAS build takes the box over the shots in the cells it kept. What is specific to the cell is the run. GEDI
+rows share the span but box the cell's own shots; the text collections (ICESSN, GPS) also box the cell's own points.
+
+A box per (chunk, cell) row would prune slightly more. Simulated for one 91-day cycle of ATL03 over a polygon at
+Jakobshavn, at res 6: 344\,MB by cells alone, 220\,MB with the chunk's box, 215\,MB with a box per row, and
+212\,MB for the chunks that truly enter the area. With the polygon's bounding rectangle, which is what the planner
+prunes by, the last three are 281, 278 and 278\,MB. That 1 to 2\,\% has not justified a schema change, which would rebuild
+every granule file.
+
+\medskip\noindent
 Row counts per granule stay small --- 18 (ATL06), 7 (ATL03), 25 (GLAS), 2 (ICESSN) --- so the whole index is
 1.1\,GB across 71{,}640 granules.
 
